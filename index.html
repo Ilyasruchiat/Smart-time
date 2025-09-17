@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartTime - Manajemen Waktu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/plugin/weekday.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/plugin/weekOfYear.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/plugin/customParseFormat.js"></script>
+    <script>
+        dayjs.extend(dayjs_plugin_weekday);
+        dayjs.extend(dayjs_plugin_weekOfYear);
+        dayjs.extend(dayjs_plugin_customParseFormat);
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .task-item:hover .task-actions {
+            opacity: 1;
+        }
+        .calendar-grid {
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+        .hour-row:nth-child(odd) {
+            background-color: #f9fafb;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Layar Login -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-sm">
+            <h1 class="text-3xl font-bold text-indigo-600 text-center mb-6">SmartTime</h1>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="username-input" class="block text-sm font-medium mb-1">Username</label>
+                    <input type="text" id="username-input" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                </div>
+                <div>
+                    <label for="password-input" class="block text-sm font-medium mb-1">Password</label>
+                    <input type="password" id="password-input" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                </div>
+                <div id="login-error" class="text-red-500 text-sm text-center hidden">Username atau password salah.</div>
+                <button type="submit" id="login-btn" class="w-full bg-indigo-600 text-white font-semibold px-4 py-2 rounded-md hover:bg-indigo-700 transition-colors shadow-sm">
+                    Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Aplikasi Utama -->
+    <div id="main-app" class="p-4 md:p-8 max-w-7xl mx-auto hidden">
+
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-6 space-y-4 md:space-y-0">
+            <h1 class="text-3xl font-bold text-indigo-600">SmartTime</h1>
+            <div class="flex items-center space-x-4">
+                <div id="user-info" class="text-right">
+                    <p class="font-semibold text-sm">Nama Pengguna</p>
+                    <p class="text-xs text-gray-500">Role</p>
+                </div>
+                <button id="logout-btn" class="bg-red-500 text-white font-semibold px-4 py-2 rounded-md hover:bg-red-600 transition-colors shadow-sm text-sm">
+                    Logout
+                </button>
+                <button id="add-user-btn" class="bg-blue-500 text-white font-semibold px-4 py-2 rounded-md hover:bg-blue-600 transition-colors shadow-sm hidden">
+                    + Tambah Pengguna
+                </button>
+                <button id="add-task-btn" class="bg-indigo-600 text-white font-semibold px-4 py-2 rounded-md hover:bg-indigo-700 transition-colors shadow-sm">
+                    + Tambah Tugas
+                </button>
+            </div>
+        </header>
+
+        <!-- Kontrol Tampilan dan Filter -->
+        <div class="bg-white p-4 rounded-lg shadow-md mb-6 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+            <div class="flex items-center space-x-2 bg-gray-100 p-1 rounded-lg">
+                <button data-view="harian" class="view-btn px-3 py-1 rounded-md text-sm font-medium">Harian</button>
+                <button data-view="mingguan" class="view-btn px-3 py-1 rounded-md text-sm font-medium">Mingguan</button>
+                <button data-view="bulanan" class="view-btn px-3 py-1 rounded-md text-sm font-medium">Bulanan</button>
+            </div>
+            <div class="flex items-center space-x-2">
+                 <button id="prev-date-btn" class="p-2 rounded-md hover:bg-gray-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <h2 id="current-date-display" class="text-lg font-semibold text-center w-64"></h2>
+                <button id="next-date-btn" class="p-2 rounded-md hover:bg-gray-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            </div>
+            <div class="flex items-center space-x-4">
+                <input id="search-input" type="text" placeholder="Cari tugas..." class="p-2 border rounded-md text-sm w-48 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <select id="filter-status" class="p-2 border rounded-md bg-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <option value="all">Semua Status</option>
+                    <option value="Pending">Pending</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Done">Done</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Kontainer Kalender -->
+        <main id="calendar-view" class="bg-white p-4 rounded-lg shadow-md min-h-[60vh]">
+            <!-- Konten kalender akan dirender oleh JavaScript -->
+        </main>
+    </div>
+
+    <!-- Modal Tambah/Edit Tugas -->
+    <div id="task-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg p-6 relative">
+            <h3 id="modal-title" class="text-xl font-bold mb-4">Tambah Tugas Baru</h3>
+            <form id="task-form">
+                <input type="hidden" id="task-id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2">
+                        <label for="task-title" class="block text-sm font-medium mb-1">Judul Tugas</label>
+                        <input type="text" id="task-title" class="w-full p-2 border rounded-md" required>
+                    </div>
+                    <div>
+                        <label for="task-date" class="block text-sm font-medium mb-1">Tanggal</label>
+                        <input type="date" id="task-date" class="w-full p-2 border rounded-md" required>
+                    </div>
+                    <div>
+                        <label for="task-time" class="block text-sm font-medium mb-1">Jam</label>
+                        <input type="time" id="task-time" step="3600" class="w-full p-2 border rounded-md" required>
+                    </div>
+                    <div>
+                        <label for="task-priority" class="block text-sm font-medium mb-1">Prioritas</label>
+                        <select id="task-priority" class="w-full p-2 border rounded-md bg-white">
+                            <option value="Rendah">Rendah</option>
+                            <option value="Sedang">Sedang</option>
+                            <option value="Tinggi">Tinggi</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-status" class="block text-sm font-medium mb-1">Status</label>
+                        <select id="task-status" class="w-full p-2 border rounded-md bg-white">
+                            <option value="Pending">Pending</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Done">Done</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="task-description" class="block text-sm font-medium mb-1">Deskripsi</label>
+                        <textarea id="task-description" rows="2" class="w-full p-2 border rounded-md"></textarea>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="task-notes" class="block text-sm font-medium mb-1">Catatan</label>
+                        <textarea id="task-notes" rows="2" class="w-full p-2 border rounded-md"></textarea>
+                    </div>
+                </div>
+                <div id="modal-error" class="text-red-500 text-sm mt-2 hidden"></div>
+                <div class="flex justify-end space-x-4 mt-6">
+                    <button type="button" id="cancel-btn" class="bg-gray-200 px-4 py-2 rounded-md font-semibold hover:bg-gray-300">Batal</button>
+                    <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-md font-semibold hover:bg-indigo-700">Simpan</button>
+                </div>
+            </form>
+            <button id="close-modal-btn" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Modal Tambah Pengguna -->
+    <div id="user-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6 relative">
+            <h3 class="text-xl font-bold mb-4">Tambah Pengguna Baru</h3>
+            <form id="user-form" class="space-y-4">
+                <div>
+                    <label for="user-name" class="block text-sm font-medium mb-1">Nama Tampilan</label>
+                    <input type="text" id="user-name" placeholder="Contoh: Admin (Fajar)" class="w-full p-2 border rounded-md" required>
+                </div>
+                <div>
+                    <label for="user-role" class="block text-sm font-medium mb-1">Role</label>
+                    <select id="user-role" class="w-full p-2 border rounded-md bg-white">
+                        <option value="admin">Admin</option>
+                        <option value="viewer">Viewer</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="user-username" class="block text-sm font-medium mb-1">Username</label>
+                    <input type="text" id="user-username" class="w-full p-2 border rounded-md" required>
+                </div>
+                 <div>
+                    <label for="user-password" class="block text-sm font-medium mb-1">Password</label>
+                    <input type="password" id="user-password" class="w-full p-2 border rounded-md" required>
+                </div>
+                <div id="user-modal-error" class="text-red-500 text-sm hidden"></div>
+                <div class="flex justify-end space-x-4 pt-2">
+                    <button type="button" id="cancel-user-btn" class="bg-gray-200 px-4 py-2 rounded-md font-semibold hover:bg-gray-300">Batal</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md font-semibold hover:bg-blue-700">Simpan Pengguna</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Notifikasi Toast -->
+    <div id="notification-toast" class="fixed bottom-5 right-5 bg-green-500 text-white p-4 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300">
+        <p id="notification-message"></p>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DATA & STATE APLIKASI ---
+            let users = [
+                { id: 'superadmin_sayabos', username: 'sayabos', password: '1234', name: 'Saya Bos', role: 'superadmin' },
+                { id: 'admin_sekre1', username: 'sekre1', password: '1111', name: 'Sekre 1', role: 'admin' },
+                { id: 'admin_sekre2', username: 'sekre2', password: '2222', name: 'Sekre 2', role: 'admin' },
+            ];
+
+            let tasks = [
+                { id: 1, title: 'Review Laporan Keuangan', description: 'Cek laporan Q3 dari tim akunting', notes: '', date: '2025-09-17', time: '10:00', priority: 'Tinggi', status: 'Pending', createdBy: 'admin_sekre1' },
+                { id: 2, title: 'Jadwalkan Meeting Investor', description: 'Hubungi para investor untuk jadwal meeting minggu depan', notes: 'Siapkan daftar investor prioritas', date: '2025-09-18', time: '14:00', priority: 'Tinggi', status: 'In Progress', createdBy: 'admin_sekre2' },
+                { id: 3, title: 'Siapkan Agenda Rapat Direksi', description: 'Buat draf agenda untuk rapat hari Jumat', notes: '', date: '2025-09-17', time: '15:00', priority: 'Sedang', status: 'Pending', createdBy: 'admin_sekre1' },
+            ];
+            
+            let currentView = 'mingguan';
+            let currentDate = dayjs('2025-09-17');
+            let currentUser = null;
+
+            // --- ELEMEN DOM ---
+            const loginScreen = document.getElementById('login-screen');
+            const mainApp = document.getElementById('main-app');
+            const loginForm = document.getElementById('login-form');
+            const loginError = document.getElementById('login-error');
+            const logoutBtn = document.getElementById('logout-btn');
+            const userInfo = document.getElementById('user-info');
+            const addUserBtn = document.getElementById('add-user-btn');
+            const calendarView = document.getElementById('calendar-view');
+            const currentDateDisplay = document.getElementById('current-date-display');
+            const viewBtns = document.querySelectorAll('.view-btn');
+            const prevDateBtn = document.getElementById('prev-date-btn');
+            const nextDateBtn = document.getElementById('next-date-btn');
+            const addTaskBtn = document.getElementById('add-task-btn');
+            const searchInput = document.getElementById('search-input');
+            const filterStatus = document.getElementById('filter-status');
+            
+            const taskModal = document.getElementById('task-modal');
+            const taskForm = document.getElementById('task-form');
+            const cancelBtn = document.getElementById('cancel-btn');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const modalTitle = document.getElementById('modal-title');
+            const modalError = document.getElementById('modal-error');
+
+            const userModal = document.getElementById('user-modal');
+            const userForm = document.getElementById('user-form');
+            const cancelUserBtn = document.getElementById('cancel-user-btn');
+            const userModalError = document.getElementById('user-modal-error');
+            
+            // --- FUNGSI LOGIN & LOGOUT & USER MANAGEMENT ---
+
+            function handleLogin(e) {
+                e.preventDefault();
+                loginError.classList.add('hidden');
+                const username = document.getElementById('username-input').value;
+                const password = document.getElementById('password-input').value;
+                
+                const foundUser = users.find(u => u.username === username && u.password === password);
+
+                if (foundUser) {
+                    currentUser = foundUser;
+                    loginScreen.classList.add('hidden');
+                    mainApp.classList.remove('hidden');
+                    loginForm.reset();
+                    updateUserInfo();
+                    render();
+                } else {
+                    loginError.classList.remove('hidden');
+                }
+            }
+            
+            function handleLogout() {
+                currentUser = null;
+                mainApp.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+            }
+            
+            function updateUserInfo() {
+                if(currentUser) {
+                    userInfo.querySelector('p:first-child').textContent = currentUser.name;
+                    userInfo.querySelector('p:last-child').textContent = currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1);
+                }
+            }
+
+            function openUserModal() {
+                userForm.reset();
+                userModalError.classList.add('hidden');
+                userModal.classList.remove('hidden');
+            }
+
+            function closeUserModal() {
+                userModal.classList.add('hidden');
+            }
+
+            function saveUser(e) {
+                e.preventDefault();
+                const name = document.getElementById('user-name').value;
+                const role = document.getElementById('user-role').value;
+                const username = document.getElementById('user-username').value;
+                const password = document.getElementById('user-password').value;
+
+                if (users.some(u => u.username === username)) {
+                    userModalError.textContent = 'Username sudah digunakan. Silakan pilih yang lain.';
+                    userModalError.classList.remove('hidden');
+                    return;
+                }
+
+                const newUser = {
+                    id: `${role}_${username.toLowerCase()}`,
+                    username,
+                    password,
+                    name,
+                    role
+                };
+                users.push(newUser);
+                closeUserModal();
+                showNotification(`Pengguna baru "${name}" berhasil ditambahkan.`);
+            }
+
+
+            // --- FUNGSI RENDER ---
+            function render() {
+                if (!currentUser) return; 
+                updateDateDisplay();
+                updateActiveViewButton();
+                applyPermissions();
+                
+                const filteredTasks = getFilteredTasks();
+
+                if (currentView === 'harian') {
+                    renderDailyView(filteredTasks);
+                } else if (currentView === 'mingguan') {
+                    renderWeeklyView(filteredTasks);
+                } else {
+                    renderMonthlyView(filteredTasks);
+                }
+            }
+            
+            function getFilteredTasks() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const statusFilter = filterStatus.value;
+                
+                return tasks.filter(task => {
+                    const matchesSearch = task.title.toLowerCase().includes(searchTerm) || task.description.toLowerCase().includes(searchTerm);
+                    const matchesStatus = statusFilter === 'all' || task.status === statusFilter;
+                    return matchesSearch && matchesStatus;
+                });
+            }
+            
+            function renderDailyView(filteredTasks) {
+                calendarView.innerHTML = '';
+                const todayTasks = filteredTasks.filter(t => dayjs(t.date).isSame(currentDate, 'day'));
+                
+                for (let hour = 0; hour < 24; hour++) {
+                    const hourStr = hour.toString().padStart(2, '0') + ':00';
+                    const hourRow = document.createElement('div');
+                    hourRow.className = 'hour-row flex border-t border-gray-200 min-h-[60px]';
+                    
+                    const timeCol = document.createElement('div');
+                    timeCol.className = 'w-20 text-center text-sm text-gray-500 pt-2';
+                    timeCol.textContent = hourStr;
+                    hourRow.appendChild(timeCol);
+                    
+                    const taskCol = document.createElement('div');
+                    taskCol.className = 'flex-1 border-l border-gray-200 p-2';
+                    
+                    const tasksInHour = todayTasks.filter(t => t.time === hourStr);
+                    tasksInHour.forEach(task => {
+                        taskCol.appendChild(createTaskElement(task));
+                    });
+                    
+                    hourRow.appendChild(taskCol);
+                    calendarView.appendChild(hourRow);
+                }
+                 attachTaskEventListeners();
+            }
+
+            function renderWeeklyView(filteredTasks) {
+                const startOfWeek = currentDate.startOf('week');
+                calendarView.innerHTML = `
+                    <div class="calendar-grid grid gap-px border-l border-t border-gray-200">
+                        ${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(day => `<div class="text-center font-semibold py-2 text-sm bg-gray-50 border-r border-b border-gray-200">${day}</div>`).join('')}
+                        ${Array.from({ length: 7 }).map((_, i) => {
+                            const day = startOfWeek.add(i, 'day');
+                            const dayTasks = filteredTasks.filter(t => dayjs(t.date).isSame(day, 'day'));
+                            const isToday = day.isSame(dayjs(), 'day');
+                            return `
+                                <div class="relative min-h-[120px] bg-white border-r border-b border-gray-200 p-2">
+                                    <span class="text-sm ${isToday ? 'bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center font-bold' : ''}">${day.date()}</span>
+                                    <div class="mt-2 space-y-1">
+                                        ${dayTasks.map(task => createTaskElement(task, true).outerHTML).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                attachTaskEventListeners();
+            }
+            
+            function renderMonthlyView(filteredTasks) {
+                const startOfMonth = currentDate.startOf('month');
+                const startDay = startOfMonth.weekday();
+                const daysInMonth = currentDate.daysInMonth();
+                
+                let cells = '';
+                for (let i = 0; i < startDay; i++) {
+                    cells += `<div class="bg-gray-50 border-r border-b border-gray-200"></div>`;
+                }
+
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const day = startOfMonth.date(i);
+                    const dayTasks = filteredTasks.filter(t => dayjs(t.date).isSame(day, 'day'));
+                    const isToday = day.isSame(dayjs(), 'day');
+                     cells += `
+                        <div class="relative min-h-[120px] bg-white border-r border-b border-gray-200 p-2">
+                            <span class="text-sm ${isToday ? 'bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center font-bold' : ''}">${i}</span>
+                            <div class="mt-2 space-y-1">
+                                ${dayTasks.map(task => `
+                                    <div class="text-xs truncate rounded px-1 ${getPriorityClass(task.priority, true)}">
+                                        ${task.title}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>`;
+                }
+                
+                calendarView.innerHTML = `
+                     <div class="calendar-grid grid gap-px border-l border-t border-gray-200">
+                        ${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(day => `<div class="text-center font-semibold py-2 text-sm bg-gray-50 border-r border-b border-gray-200">${day}</div>`).join('')}
+                        ${cells}
+                    </div>
+                `;
+            }
+            
+             function createTaskElement(task, isCompact = false) {
+                const el = document.createElement('div');
+                el.dataset.id = task.id;
+                const creator = users.find(u => u.id === task.createdBy);
+                const creatorName = creator ? creator.name : 'Lainnya';
+
+                el.className = `task-item p-2 rounded-md text-white cursor-pointer ${getPriorityClass(task.priority)} ${task.status === 'Done' ? 'opacity-60' : ''}`;
+
+                let content = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <p class="font-bold text-sm ${task.status === 'Done' ? 'line-through' : ''}">${task.title}</p>
+                            ${!isCompact ? `<p class="text-xs opacity-80">${task.description || ''}</p>` : ''}
+                            <p class="text-xs opacity-70 mt-1 italic">Oleh: ${creatorName}</p>
+                        </div>
+                        <div class="task-actions opacity-0 transition-opacity flex space-x-1">
+                            <button class="edit-btn p-1 hover:bg-white/20 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                            </button>
+                            <button class="delete-btn p-1 hover:bg-white/20 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                el.innerHTML = content;
+                return el;
+            }
+            
+            function applyPermissions() {
+                if (!currentUser) return;
+                const isViewer = currentUser.role === 'viewer';
+                const isSuperAdmin = currentUser.role === 'superadmin';
+
+                addTaskBtn.disabled = isViewer;
+                addTaskBtn.classList.toggle('opacity-50', isViewer);
+                addTaskBtn.classList.toggle('cursor-not-allowed', isViewer);
+
+                addUserBtn.classList.toggle('hidden', !isSuperAdmin);
+            }
+            
+             function attachTaskEventListeners() {
+                document.querySelectorAll('.task-item').forEach(el => {
+                    const task = tasks.find(t => t.id == el.dataset.id);
+                    if (!task) return;
+
+                    const canModify = currentUser.role === 'superadmin' || (currentUser.role === 'admin' && task.createdBy === currentUser.id);
+
+                    if(canModify) {
+                        const editBtn = el.querySelector('.edit-btn');
+                        const deleteBtn = el.querySelector('.delete-btn');
+
+                        if(editBtn) editBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const currentTask = tasks.find(t => t.id == el.dataset.id);
+                            openTaskModal(currentTask);
+                        });
+                        
+                        if(deleteBtn) deleteBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            tasks = tasks.filter(t => t.id != el.dataset.id);
+                            render();
+                            showNotification("Tugas berhasil dihapus.");
+                        });
+                    }
+                });
+            }
+
+            function getPriorityClass(priority, isBg = false) {
+                const classes = {
+                    'Tinggi': isBg ? 'bg-red-200 text-red-800' : 'bg-red-500',
+                    'Sedang': isBg ? 'bg-yellow-200 text-yellow-800' : 'bg-yellow-500',
+                    'Rendah': isBg ? 'bg-green-200 text-green-800' : 'bg-green-500',
+                };
+                return classes[priority] || 'bg-gray-500';
+            }
+            
+            function updateDateDisplay() {
+                if (currentView === 'harian') {
+                    currentDateDisplay.textContent = currentDate.format('dddd, D MMMM YYYY');
+                } else if (currentView === 'mingguan') {
+                    const start = currentDate.startOf('week').format('D MMM');
+                    const end = currentDate.endOf('week').format('D MMM YYYY');
+                    currentDateDisplay.textContent = `${start} - ${end}`;
+                } else {
+                    currentDateDisplay.textContent = currentDate.format('MMMM YYYY');
+                }
+            }
+            
+            function updateActiveViewButton() {
+                viewBtns.forEach(btn => {
+                    btn.classList.toggle('bg-indigo-600', btn.dataset.view === currentView);
+                    btn.classList.toggle('text-white', btn.dataset.view === currentView);
+                });
+            }
+
+            function handleDateNavigation(direction) {
+                const unit = currentView === 'harian' ? 'day' : currentView === 'mingguan' ? 'week' : 'month';
+                currentDate = direction === 'next' ? currentDate.add(1, unit) : currentDate.subtract(1, unit);
+                render();
+            }
+
+            function openTaskModal(task = null) {
+                taskForm.reset();
+                modalError.classList.add('hidden');
+                modalError.textContent = '';
+                if (task) {
+                    modalTitle.textContent = 'Edit Tugas';
+                    document.getElementById('task-id').value = task.id;
+                    document.getElementById('task-title').value = task.title;
+                    document.getElementById('task-date').value = task.date;
+                    document.getElementById('task-time').value = task.time;
+                    document.getElementById('task-priority').value = task.priority;
+                    document.getElementById('task-status').value = task.status;
+                    document.getElementById('task-description').value = task.description;
+                    document.getElementById('task-notes').value = task.notes;
+                } else {
+                    modalTitle.textContent = 'Tambah Tugas Baru';
+                    document.getElementById('task-id').value = '';
+                    document.getElementById('task-date').value = currentDate.format('YYYY-MM-DD');
+                }
+                taskModal.classList.remove('hidden');
+            }
+
+            function closeTaskModal() {
+                taskModal.classList.add('hidden');
+            }
+            
+            function saveTask(e) {
+                e.preventDefault();
+                const id = document.getElementById('task-id').value;
+                const title = document.getElementById('task-title').value;
+                const date = document.getElementById('task-date').value;
+                const time = document.getElementById('task-time').value;
+
+                const isConflict = tasks.some(task => 
+                    task.id != id && task.date === date && task.time === time
+                );
+
+                if (isConflict) {
+                    modalError.textContent = 'Jadwal bentrok! Sudah ada tugas di jam yang sama.';
+                    modalError.classList.remove('hidden');
+                    return;
+                }
+                
+                const taskData = {
+                    title,
+                    date,
+                    time,
+                    priority: document.getElementById('task-priority').value,
+                    status: document.getElementById('task-status').value,
+                    description: document.getElementById('task-description').value,
+                    notes: document.getElementById('task-notes').value,
+                };
+
+                if (id) {
+                    const originalTask = tasks.find(t => t.id == id);
+                    tasks = tasks.map(t => t.id == id ? { ...originalTask, ...taskData } : t);
+                    showNotification("Tugas berhasil diperbarui.");
+                } else {
+                    tasks.push({ id: Date.now(), ...taskData, createdBy: currentUser.id });
+                    showNotification("Tugas berhasil ditambahkan.");
+                }
+                closeTaskModal();
+                render();
+            }
+            
+            function showNotification(message) {
+                const toast = document.getElementById('notification-toast');
+                const msgEl = document.getElementById('notification-message');
+                msgEl.textContent = message;
+
+                toast.classList.remove('opacity-0', 'translate-y-20');
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-20');
+                }, 3000);
+            }
+            
+            function checkReminders() {
+                if (!currentUser) return;
+                const now = dayjs();
+                tasks.forEach(task => {
+                    const taskTime = dayjs(`${task.date} ${task.time}`);
+                    const diff = taskTime.diff(now, 'minute');
+                    if (diff > 0 && diff <= 15) {
+                        showNotification(`Pengingat: "${task.title}" akan dimulai dalam ${diff} menit.`);
+                    }
+                });
+            }
+
+            // --- EVENT LISTENERS ---
+            loginForm.addEventListener('submit', handleLogin);
+            logoutBtn.addEventListener('click', handleLogout);
+            addUserBtn.addEventListener('click', openUserModal);
+            userForm.addEventListener('submit', saveUser);
+            cancelUserBtn.addEventListener('click', closeUserModal);
+            
+            viewBtns.forEach(btn => btn.addEventListener('click', () => { currentView = btn.dataset.view; render(); }));
+            prevDateBtn.addEventListener('click', () => handleDateNavigation('prev'));
+            nextDateBtn.addEventListener('click', () => handleDateNavigation('next'));
+            addTaskBtn.addEventListener('click', () => openTaskModal());
+            taskForm.addEventListener('submit', saveTask);
+            cancelBtn.addEventListener('click', closeTaskModal);
+            closeModalBtn.addEventListener('click', closeTaskModal);
+            searchInput.addEventListener('input', render);
+            filterStatus.addEventListener('change', render);
+
+            // --- Inisialisasi Aplikasi ---
+            setInterval(checkReminders, 60000);
+        });
+    </script>
+</body>
+</html>
+
